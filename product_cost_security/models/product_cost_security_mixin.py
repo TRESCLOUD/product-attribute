@@ -75,9 +75,8 @@ class ProductCostSecurityMixin(models.AbstractModel):
         if not self._is_module_product_cost_security_in_test_mode():
             return
         # Forbid users from updating product costs if they have no permissions.
-        # v20 renombró el gancho: el ORM llama a `check_field_access` y dejó
-        # `_check_field_access` como cáscara obsoleta que nadie invoca, así que
-        # colgarse de la vieja dejaba esta restricción como código muerto.
+        # Odoo 20.0 enforces field access through this method during read/write
+        # operations, so the edit restriction must be applied here too.
         super().check_field_access(field, operation)
         if self.env.su:
             return

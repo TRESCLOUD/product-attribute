@@ -10,10 +10,7 @@ from odoo.addons.base.tests.common import BaseCommon
 
 
 class TestProductCostSecurity(BaseCommon):
-    # v20 corre los tests como usuario restringido, y `base.group_user` por sí solo
-    # no permite crear product.template. El `write` de abajo apunta a `cls.env.user`,
-    # que ya no es el usuario con el que corre el test.
-    _test_user_groups = BaseCommon._test_user_groups + ("base.group_system",)
+    _test_user_groups = ("base.group_user", "product.group_product_manager")
 
     @classmethod
     def setUpClass(cls):
@@ -23,21 +20,14 @@ class TestProductCostSecurity(BaseCommon):
         # Without this flag in the context,
         # the system tries to access stock.move, which the user may not have permission.
         cls.env = cls.env(context=dict(cls.env.context, disable_auto_svl=True))
-        cls.base_group_user_id = cls.env.ref("base.group_user").id
+        cls.product_manager_group_id = cls.env.ref("product.group_product_manager").id
         cls.product_edit_cost_group_id = cls.env.ref(
             "product_cost_security.group_product_edit_cost"
         ).id
         cls.product_cost_group_id = cls.env.ref(
             "product_cost_security.group_product_cost"
         ).id
-        # Crear product.template exige `product.group_product_manager` desde siempre
-        # (ir.access lo da solo a ese grupo, igual en 19 y en 20). En 19 el test lo
-        # ignoraba porque corría como superusuario; en 20 el usuario está restringido.
-        cls.product_manager_group_id = cls.env.ref("product.group_product_manager").id
         cls.product_template_model = cls.env["product.template"]
-        cls.env.user.write(
-            {"group_ids": [Command.set(cls.env.ref("base.group_system").ids)]}
-        )
 
     def test_without_access_to_product_costs_group(self):
         sheet_form = Form(self.product_template_model.with_user(self.env.user))
@@ -55,7 +45,6 @@ class TestProductCostSecurity(BaseCommon):
             Command.set(
                 [
                     self.product_cost_group_id,
-                    self.base_group_user_id,
                     self.product_manager_group_id,
                 ]
             )
@@ -83,7 +72,6 @@ class TestProductCostSecurity(BaseCommon):
             Command.set(
                 [
                     self.product_edit_cost_group_id,
-                    self.base_group_user_id,
                     self.product_manager_group_id,
                 ]
             )
@@ -97,19 +85,20 @@ class TestProductCostSecurity(BaseCommon):
 
     def test_api_modification(self):
         """Test that a direct API call respects the security groups."""
-        # Using base.group_system because it's the only group in this module's
-        # dependency graph with CRUD access to products
+        # Products / Create gives CRUD access to products
         editor = new_test_user(
             self.env,
             "editor",
-            groups="base.group_system,product_cost_security.group_product_edit_cost",
+            groups="product.group_product_manager,"
+            "product_cost_security.group_product_edit_cost",
         )
         reader = new_test_user(
             self.env,
             "reader",
-            groups="base.group_system,product_cost_security.group_product_cost",
+            groups="product.group_product_manager,"
+            "product_cost_security.group_product_cost",
         )
-        user = new_test_user(self.env, "user", groups="base.group_system")
+        user = new_test_user(self.env, "user", groups="product.group_product_manager")
         # Editor can write and read
         product = (
             self.env["product.product"]
